@@ -10,17 +10,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_active_user
 from app.models.user import User
-from app.schemas.user import UserResponse, UserUpdate
+from app.schemas.user import UserProfile, UserProfileResponse, UserResponse, UserUpdate
 from app.services.user import UserService
 
 router = APIRouter()
 
 
-@router.get("/me", response_model=UserResponse, summary="Get current user profile")
+@router.get(
+    "/me",
+    response_model=UserProfileResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get current user profile",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Missing or invalid authentication token"},
+    },
+)
 async def read_current_user(
     current_user: Annotated[User, Depends(get_current_active_user)],
-) -> UserResponse:
-    return UserResponse.model_validate(current_user)
+) -> UserProfileResponse:
+    """Return the authenticated user's profile.
+
+    Requires a valid Bearer token in the Authorization header.
+    Returns 401 Unauthorized if the token is missing or invalid.
+    """
+    return UserProfileResponse(
+        data=UserProfile.model_validate(current_user),
+        status=status.HTTP_200_OK,
+    )
 
 
 @router.patch("/me", response_model=UserResponse, summary="Update current user profile")

@@ -27,3 +27,26 @@ class UserResponse(UserBase):
     is_superuser: bool
     created_at: datetime
     updated_at: datetime
+
+
+class UserProfile(BaseModel):
+    """Full profile payload returned by GET /users/me."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    full_name: str | None = None
+    is_active: bool
+    is_superuser: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+# ── Envelope wrappers ─────────────────────────────────────────────────────────
+class UserProfileResponse(BaseModel):
+    """Enveloped response: { data, error, status }."""
+
+    data: UserProfile
+    error: str | None = None
+    status: int = 200
