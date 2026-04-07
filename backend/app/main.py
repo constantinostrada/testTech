@@ -7,7 +7,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
@@ -61,11 +60,6 @@ def create_application() -> FastAPI:
 
     # ── Routers ───────────────────────────────────────────────────────────────
     application.include_router(api_router, prefix=settings.API_V1_STR)
-
-    # ── Root health endpoint ──────────────────────────────────────────────────
-    @application.get("/health", tags=["Health"])
-    async def health_check():
-        return JSONResponse({"status": "ok", "version": settings.VERSION})
 
     return application
 
