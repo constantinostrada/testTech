@@ -2,9 +2,10 @@
 TechStack — FastAPI Application Entry Point
 """
 
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
@@ -12,6 +13,9 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine, Base
+from app.core.logging import configure_logging, get_logger
+
+logger = get_logger(__name__)
 
 
 # =============================================================================
@@ -20,6 +24,7 @@ from app.core.database import engine, Base
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup and shutdown."""
+    configure_logging()
     # Startup
     async with engine.begin() as conn:
         # In production, use Alembic migrations instead of create_all
@@ -64,8 +69,23 @@ def create_application() -> FastAPI:
 
     # ── Root health endpoint ──────────────────────────────────────────────────
     @application.get("/health", tags=["Health"])
-    async def health_check():
-        return JSONResponse({"status": "ok", "version": settings.VERSION})
+    async def health_check(request: Request) -> JSONResponse:
+        """Return service liveness status and log the request with timing."""
+        start = time.monotonic()
+        response_body = {"status": "ok", "version": settings.VERSION}
+        response_time_ms = round((time.monotonic() - start) * 1000, 3)
+
+        # Structured log — query parameters are intentionally excluded.
+        logger.info(
+            "health check",
+            extra={
+                "endpoint": request.url.path,
+                "status": "ok",
+                "response_time_ms": response_time_ms,
+            },
+        )
+
+        return JSONResponse(response_body)
 
     return application
 
