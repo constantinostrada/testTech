@@ -2,16 +2,28 @@
 TechStack — FastAPI Application Entry Point
 """
 
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine, Base
+
+# Module-level start time used to compute process uptime in seconds.
+_START_TIME: float = time.time()
+
+
+class HealthResponse(BaseModel):
+    status: str
+    uptime: float
+    timestamp: int
+    version: str
 
 
 # =============================================================================
@@ -63,9 +75,14 @@ def create_application() -> FastAPI:
     application.include_router(api_router, prefix=settings.API_V1_STR)
 
     # ── Root health endpoint ──────────────────────────────────────────────────
-    @application.get("/health", tags=["Health"])
-    async def health_check():
-        return JSONResponse({"status": "ok", "version": settings.VERSION})
+    @application.get("/health", response_model=HealthResponse, tags=["Health"])
+    async def health_check() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            uptime=round(time.time() - _START_TIME, 3),
+            timestamp=int(time.time() * 1000),
+            version=settings.VERSION,
+        )
 
     return application
 
