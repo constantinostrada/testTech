@@ -7,4 +7,11 @@ class Token(BaseModel):
 
 
 class TokenPayload(BaseModel):
-    sub: str | None = None
+    """
+    Claims expected inside every access token.
+
+    ``sub`` is the user ID (stored as a string per the JWT spec).
+    It is required — tokens without a subject are rejected during validation.
+    """
+
+    sub: str

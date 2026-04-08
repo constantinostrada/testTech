@@ -6,6 +6,10 @@ import pytest
 from httpx import AsyncClient
 
 
+# ---------------------------------------------------------------------------
+# Registration
+# ---------------------------------------------------------------------------
+
 @pytest.mark.asyncio
 async def test_register_user(client: AsyncClient) -> None:
     response = await client.post(
@@ -26,8 +30,12 @@ async def test_register_duplicate_email(client: AsyncClient) -> None:
     assert response.status_code == 409
 
 
+# ---------------------------------------------------------------------------
+# Login
+# ---------------------------------------------------------------------------
+
 @pytest.mark.asyncio
-async def test_login(client: AsyncClient) -> None:
+async def test_login_success(client: AsyncClient) -> None:
     await client.post(
         "/api/v1/auth/register",
         json={"email": "login@example.com", "password": "secret123"},
@@ -37,4 +45,67 @@ async def test_login(client: AsyncClient) -> None:
         data={"username": "login@example.com", "password": "secret123"},
     )
     assert response.status_code == 200
-    assert "access_token" in response.json()
+    data = response.json()
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+
+
+@pytest.mark.asyncio
+async def test_login_wrong_password(client: AsyncClient) -> None:
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": "wrongpw@example.com", "password": "correct"},
+    )
+    response = await client.post(
+        "/api/v1/auth/login",
+        data={"username": "wrongpw@example.com", "password": "wrong"},
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_login_unknown_email(client: AsyncClient) -> None:
+    response = await client.post(
+        "/api/v1/auth/login",
+        data={"username": "nobody@example.com", "password": "whatever"},
+    )
+    assert response.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Protected endpoint — Bearer token validation
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_protected_endpoint_with_valid_token(client: AsyncClient) -> None:
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": "protected@example.com", "password": "secret123"},
+    )
+    login_response = await client.post(
+        "/api/v1/auth/login",
+        data={"username": "protected@example.com", "password": "secret123"},
+    )
+    token = login_response.json()["access_token"]
+
+    me_response = await client.get(
+        "/api/v1/users/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert me_response.status_code == 200
+    assert me_response.json()["email"] == "protected@example.com"
+
+
+@pytest.mark.asyncio
+async def test_protected_endpoint_without_token(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/users/me")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_protected_endpoint_with_malformed_token(client: AsyncClient) -> None:
+    response = await client.get(
+        "/api/v1/users/me",
+        headers={"Authorization": "Bearer this.is.not.a.real.jwt"},
+    )
+    assert response.status_code == 401
