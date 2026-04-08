@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine, Base
+from app.middleware.logging import RequestLoggingMiddleware
 
 
 # =============================================================================
@@ -45,6 +46,12 @@ def create_application() -> FastAPI:
     )
 
     # ── Middleware ────────────────────────────────────────────────────────────
+    # Middleware is applied in reverse-registration order (last added = outermost).
+    # RequestLoggingMiddleware is registered first so it ends up innermost —
+    # after ServerErrorMiddleware and CORSMiddleware — ensuring it always sees
+    # a proper HTTP response (including 500s converted from unhandled exceptions).
+    application.add_middleware(RequestLoggingMiddleware)
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS],
