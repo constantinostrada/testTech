@@ -1,5 +1,5 @@
 """
-Basic health-check smoke test.
+Basic health-check smoke tests.
 """
 
 import pytest
@@ -13,3 +13,12 @@ async def test_health_check(client: AsyncClient) -> None:
     data = response.json()
     assert data["status"] == "ok"
     assert "version" in data
+
+
+@pytest.mark.asyncio
+async def test_ping(client: AsyncClient) -> None:
+    response = await client.get("/ping")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["message"] == "pong"

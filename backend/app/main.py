@@ -64,8 +64,12 @@ def create_application() -> FastAPI:
 
     # ── Root health endpoint ──────────────────────────────────────────────────
     @application.get("/health", tags=["Health"])
-    async def health_check():
+    async def health_check() -> JSONResponse:
         return JSONResponse({"status": "ok", "version": settings.VERSION})
+
+    @application.get("/ping", tags=["Health"])
+    async def ping() -> JSONResponse:
+        return JSONResponse({"status": "ok", "message": "pong"})
 
     return application
 
