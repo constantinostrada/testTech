@@ -4,13 +4,23 @@ Pytest fixtures for the test suite.
 
 import pytest
 from httpx import AsyncClient, ASGITransport
+from passlib.context import CryptContext
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+import app.core.security as security_module
 from app.core.database import Base, get_db
 from app.main import app
 
 # Use an in-memory SQLite database for tests
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+
+# ---------------------------------------------------------------------------
+# Swap out bcrypt for sha256_crypt in tests.
+# bcrypt >= 4.1 broke passlib 1.7.x compatibility; sha256_crypt is fast and
+# has no external C-extension issues, making it safe for the test environment.
+# ---------------------------------------------------------------------------
+_test_pwd_context = CryptContext(schemes=["sha256_crypt"], deprecated="auto")
+security_module.pwd_context = _test_pwd_context
 
 
 @pytest.fixture(scope="session")
